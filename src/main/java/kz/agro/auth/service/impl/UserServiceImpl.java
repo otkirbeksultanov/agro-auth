@@ -1,0 +1,57 @@
+package kz.agro.auth.service.impl;
+
+import kz.agro.auth.dto.UserDTO;
+import kz.agro.auth.entity.User;
+import kz.agro.auth.mapper.UserMapper;
+import kz.agro.auth.repository.UserRepository;
+import kz.agro.auth.request.UpdateProfileRequest;
+import kz.agro.auth.service.MinioService;
+import kz.agro.auth.service.UserService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.security.Principal;
+import java.util.UUID;
+
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+
+@Service
+@RequiredArgsConstructor
+public class UserServiceImpl implements UserService {
+
+    private final UserRepository repository;
+    private final MinioService minioService;
+    private final UserMapper userMapper;
+
+    @Override
+    public UserDTO getCurrentUser(Principal principal) {
+        var user = (User) ((UsernamePasswordAuthenticationToken) principal).getPrincipal();
+        UserDTO userDTO = userMapper.toDto(user);
+        if (user.getAvatar() != null) {
+            userDTO.setAvatar(minioService.getFileUrl(user.getAvatar()));
+        }
+        return userDTO;
+    }
+
+    @Override
+    public UserDTO updateProfile(UUID userId, UpdateProfileRequest request) {
+        var user = repository.findById(userId).orElseThrow();
+        if (request.getFirstName() != null) user.setFirstName(request.getFirstName());
+        if (request.getLastName() != null) user.setLastName(request.getLastName());
+        if (request.getEmail() != null) user.setEmail(request.getEmail());
+        if (request.getRole() != null) user.setRole(request.getRole());
+        
+        repository.save(user);
+        return userMapper.toDto(user);
+    }
+
+    @Override
+    public UserDTO uploadAvatar(Principal principal, MultipartFile file) {
+        var user = (User) ((UsernamePasswordAuthenticationToken) principal).getPrincipal();
+        String fileName = minioService.uploadFile(file);
+        user.setAvatar(fileName);
+        repository.save(user);
+        return getCurrentUser(principal);
+    }
+}
