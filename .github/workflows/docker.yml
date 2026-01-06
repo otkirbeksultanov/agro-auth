@@ -47,5 +47,5 @@ jobs:
           script: |
             set -e
             cd /var/www/marketplace
-            docker compose -f docker-compose.prod.yml pull auth-service
-            docker compose -f docker-compose.prod.yml up -d --no-deps auth-service
+            docker compose -p agro -f docker-compose.prod.yml pull auth-service
+            docker compose -p agro -f docker-compose.prod.yml up -d --no-deps auth-service
