@@ -1,20 +1,17 @@
-# Build Stage
 FROM maven:3.9.6-eclipse-temurin-21 AS build
 WORKDIR /app
 
-# Cache dependencies
 COPY pom.xml .
-RUN mvn dependency:go-offline -B
+RUN mvn -B -q dependency:go-offline
 
-# Build application
 COPY src ./src
-RUN mvn clean package -DskipTests -B
+RUN mvn -B -DskipTests clean package
 
-# Run Stage
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
-# Add non-root user for security
+RUN apk add --no-cache curl
+
 RUN addgroup -S spring && adduser -S spring -G spring
 USER spring:spring
 
@@ -23,7 +20,6 @@ COPY --from=build /app/target/*.jar app.jar
 EXPOSE 8680
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:8680/actuator/health || exit 1
+  CMD curl -fsS http://localhost:8680/actuator/health || exit 1
 
 ENTRYPOINT ["java", "-jar", "app.jar"]
-
