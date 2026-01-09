@@ -20,9 +20,6 @@ public class MinioService {
     @Value("${minio.bucket}")
     private String bucketName;
 
-    @Value("${minio.url}")
-    private String minioUrl;
-
     @SneakyThrows
     public String uploadFile(MultipartFile file) {
         boolean found = minioClient.bucketExists(BucketExistsArgs.builder().bucket(bucketName).build());
@@ -43,7 +40,14 @@ public class MinioService {
         return fileName;
     }
 
+    @SneakyThrows
     public String getFileUrl(String fileName) {
-        return minioUrl + "/minio/" + bucketName + "/" + fileName;
+        return minioClient.getPresignedObjectUrl(
+                GetPresignedObjectUrlArgs.builder()
+                        .method(Method.GET)
+                        .bucket(bucketName)
+                        .object(fileName)
+                        .expiry(7, TimeUnit.DAYS)
+                        .build());
     }
 }

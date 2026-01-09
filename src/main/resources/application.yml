@@ -28,7 +28,7 @@ server:
   address: 0.0.0.0
 
 minio:
-  url: https://test.traffic.com.kz
+  url: http://${MINIO_HOST:localhost}:${MINIO_PORT:9000}
   access-key: ${MINIO_ACCESS_KEY:minio}
   secret-key: ${MINIO_SECRET_KEY:minio123}
   bucket: ${MINIO_BUCKET:files}
