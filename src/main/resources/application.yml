@@ -28,7 +28,7 @@ server:
   address: 0.0.0.0
 
 app:
-  public-base-url: https://test.traffic.com.kz:8888
+  public-base-url: http://test.traffic.com.kz:8888
 
 minio:
   url: http://${MINIO_HOST:localhost}:${MINIO_PORT:9000}
