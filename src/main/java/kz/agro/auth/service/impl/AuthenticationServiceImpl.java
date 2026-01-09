@@ -61,7 +61,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     private User registerNewUser(String phone) {
         var user = User.builder()
                 .phone(phone)
-                .role(Role.USER) // Default role
+                .role(Role.USER)
                 .build();
         return repository.save(user);
     }
