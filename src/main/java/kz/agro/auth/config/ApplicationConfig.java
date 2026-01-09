@@ -57,7 +57,7 @@ public class ApplicationConfig {
     @Bean
     public MinioClient minioClient() {
         return MinioClient.builder()
-                .endpoint("http://minio:9000")
+                .endpoint(minioUrl)
                 .credentials(minioAccessKey, minioSecretKey)
                 .build();
     }

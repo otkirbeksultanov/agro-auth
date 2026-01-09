@@ -7,6 +7,7 @@ import kz.agro.auth.repository.UserRepository;
 import kz.agro.auth.request.UpdateProfileRequest;
 import kz.agro.auth.service.MinioService;
 import kz.agro.auth.service.UserService;
+import kz.agro.auth.util.FileUrlResolver;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -23,14 +24,20 @@ public class UserServiceImpl implements UserService {
     private final UserRepository repository;
     private final MinioService minioService;
     private final UserMapper userMapper;
+    private final FileUrlResolver fileUrlResolver;
 
     @Override
     public UserDTO getCurrentUser(Principal principal) {
         var user = (User) ((UsernamePasswordAuthenticationToken) principal).getPrincipal();
+
         UserDTO userDTO = userMapper.toDto(user);
+
         if (user.getAvatar() != null) {
-            userDTO.setAvatar(minioService.getFileUrl(user.getAvatar()));
+            userDTO.setAvatar(
+                    fileUrlResolver.resolve(user.getAvatar())
+            );
         }
+
         return userDTO;
     }
 

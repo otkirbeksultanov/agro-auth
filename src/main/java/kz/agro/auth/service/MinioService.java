@@ -2,6 +2,7 @@ package kz.agro.auth.service;
 
 import io.minio.*;
 import io.minio.http.Method;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,34 +21,29 @@ public class MinioService {
     @Value("${minio.bucket}")
     private String bucketName;
 
+    @PostConstruct
+    @SneakyThrows
+    public void initBucket() {
+        if (!minioClient.bucketExists(
+                BucketExistsArgs.builder().bucket(bucketName).build())) {
+            minioClient.makeBucket(
+                    MakeBucketArgs.builder().bucket(bucketName).build());
+        }
+    }
+
     @SneakyThrows
     public String uploadFile(MultipartFile file) {
-        boolean found = minioClient.bucketExists(BucketExistsArgs.builder().bucket(bucketName).build());
-        if (!found) {
-            minioClient.makeBucket(MakeBucketArgs.builder().bucket(bucketName).build());
-        }
+        String fileName = System.currentTimeMillis() + "_" +
+                file.getOriginalFilename().replaceAll("[^a-zA-Z0-9.]", "_");
 
-        String fileName = System.currentTimeMillis() + "_" + file.getOriginalFilename();
-        InputStream inputStream = file.getInputStream();
         minioClient.putObject(
                 PutObjectArgs.builder()
                         .bucket(bucketName)
                         .object(fileName)
-                        .stream(inputStream, file.getSize(), -1)
+                        .stream(file.getInputStream(), file.getSize(), -1)
                         .contentType(file.getContentType())
                         .build());
-        
-        return fileName;
-    }
 
-    @SneakyThrows
-    public String getFileUrl(String fileName) {
-        return minioClient.getPresignedObjectUrl(
-                GetPresignedObjectUrlArgs.builder()
-                        .method(Method.GET)
-                        .bucket(bucketName)
-                        .object(fileName)
-                        .expiry(7, TimeUnit.DAYS)
-                        .build());
+        return fileName;
     }
 }

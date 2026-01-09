@@ -27,6 +27,9 @@ server:
   port: ${SERVER_PORT:8680}
   address: 0.0.0.0
 
+app:
+  public-base-url: https://test.traffic.com.kz:8888
+
 minio:
   url: http://${MINIO_HOST:localhost}:${MINIO_PORT:9000}
   access-key: ${MINIO_ACCESS_KEY:minio}
