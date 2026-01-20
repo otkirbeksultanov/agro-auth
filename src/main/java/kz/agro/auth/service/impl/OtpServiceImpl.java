@@ -17,7 +17,7 @@ public class OtpServiceImpl implements OtpService {
 
     @Override
     public String generateOtp(String phone) {
-        String code = String.valueOf(new Random().nextInt(900000) + 100000);
+        String code = String.valueOf(new Random().nextInt(90000) + 10000);
         saveOtp(phone, code);
         return code;
     }
