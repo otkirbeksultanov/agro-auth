@@ -29,6 +29,9 @@ public class User implements UserDetails {
     @Column(name = "keycloak_id")
     private String keycloakId;
 
+    @Column(name = "keycloak_username")
+    private String keycloakUsername;
+
     private String firstName;
     private String lastName;
     private String email;

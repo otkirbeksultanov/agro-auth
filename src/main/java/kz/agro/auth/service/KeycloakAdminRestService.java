@@ -48,7 +48,7 @@ public class KeycloakAdminRestService {
         }
     }
 
-    public String createUser(String phone, List<String> roles) {
+    public String createUser(String username, String phone, List<String> roles) {
         String token = getAdminToken();
 
         // 1) Create user
@@ -59,9 +59,14 @@ public class KeycloakAdminRestService {
         headers.setContentType(MediaType.APPLICATION_JSON);
 
         Map<String, Object> user = new HashMap<>();
-        // For mobile app auth (phone-based), we use phone as username
-        user.put("username", phone);
+        user.put("username", username);
         user.put("enabled", true);
+        user.put("emailVerified", true);
+        user.put("requiredActions", Collections.emptyList());
+
+        Map<String, List<String>> attributes = new HashMap<>();
+        attributes.put("phone", Collections.singletonList(phone));
+        user.put("attributes", attributes);
 
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(user, headers);
 
@@ -71,7 +76,7 @@ public class KeycloakAdminRestService {
             // Handle case where user might already exist in Keycloak but not in local DB
             if (createResponse.getStatusCode() == HttpStatus.CONFLICT) {
                 // Try to find existing user ID
-                return findUserIdByUsername(token, phone);
+                return findUserIdByUsername(token, username);
             }
             throw new RuntimeException("Failed to create user in Keycloak: " + createResponse.getStatusCode());
         }
@@ -81,7 +86,8 @@ public class KeycloakAdminRestService {
         String userId = location.substring(location.lastIndexOf("/") + 1);
 
         // 2) Set stable internal password
-        setUserPassword(userId, phone); // Using phone as a stable internal password for now
+        setUserPassword(userId, username); // We'll use the generated username as password logic for consistent
+                                           // registration if needed, but verifyOtp uses UUID
 
         // 3) Assign roles if any
         if (roles != null && !roles.isEmpty()) {
@@ -107,7 +113,7 @@ public class KeycloakAdminRestService {
         restTemplate.exchange(resetPassUrl, HttpMethod.PUT, new HttpEntity<>(pass, headers), Void.class);
     }
 
-    public Map<String, Object> getUserToken(String phone, String password) {
+    public Map<String, Object> getUserToken(String username, String password) {
         String tokenUrl = authServerUrl + "/realms/" + realm + "/protocol/openid-connect/token";
 
         HttpHeaders headers = new HttpHeaders();
@@ -117,7 +123,7 @@ public class KeycloakAdminRestService {
         form.add("grant_type", "password");
         form.add("client_id", adminClientId);
         form.add("client_secret", adminClientSecret);
-        form.add("username", phone);
+        form.add("username", username);
         form.add("password", password); // Dynamic password provided from auth service
 
         HttpEntity<MultiValueMap<String, String>> entity = new HttpEntity<>(form, headers);

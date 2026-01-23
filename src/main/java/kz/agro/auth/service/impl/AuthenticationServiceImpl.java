@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.UUID;
 
 @Service
@@ -57,8 +58,10 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         // 2) Update password in Keycloak
         keycloakAdminRestService.setUserPassword(user.getKeycloakId(), dynamicPassword);
 
-        // 3) Exchange for Keycloak token using the dynamic password
-        Map<String, Object> tokenResponse = keycloakAdminRestService.getUserToken(user.getPhone(), dynamicPassword);
+        // 3) Exchange for Keycloak token using the dynamic password and Keycloak
+        // username
+        Map<String, Object> tokenResponse = keycloakAdminRestService.getUserToken(user.getKeycloakUsername(),
+                dynamicPassword);
         String jwtToken = (String) tokenResponse.get("access_token");
         String refreshToken = (String) tokenResponse.get("refresh_token");
 
@@ -71,13 +74,18 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     }
 
     private User registerNewUser(String phone) {
-        // 1) Create in Keycloak
-        String keycloakId = keycloakAdminRestService.createUser(phone, List.of("CUSTOMER"));
+        // 1) Generate friendly username for Keycloak
+        String randomDigits = String.format("%05d", new Random().nextInt(100000));
+        String keycloakUsername = "user_" + randomDigits + "_" + System.currentTimeMillis() % 10000;
 
-        // 2) Save locally
+        // 2) Create in Keycloak
+        String keycloakId = keycloakAdminRestService.createUser(keycloakUsername, phone, List.of("CUSTOMER"));
+
+        // 3) Save locally
         var user = User.builder()
                 .phone(phone)
                 .keycloakId(keycloakId)
+                .keycloakUsername(keycloakUsername)
                 .role(Role.USER)
                 .build();
         return repository.save(user);
