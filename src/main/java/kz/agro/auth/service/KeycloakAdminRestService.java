@@ -80,12 +80,78 @@ public class KeycloakAdminRestService {
         String location = createResponse.getHeaders().getLocation().toString();
         String userId = location.substring(location.lastIndexOf("/") + 1);
 
-        // 2) Assign roles if any
+        // 2) Set stable internal password
+        setUserPassword(userId, phone); // Using phone as a stable internal password for now
+
+        // 3) Assign roles if any
         if (roles != null && !roles.isEmpty()) {
             assignRealmRoles(headers, userId, roles);
         }
 
         return userId;
+    }
+
+    public void setUserPassword(String userId, String password) {
+        String token = getAdminToken();
+        String resetPassUrl = authServerUrl + "/admin/realms/" + realm + "/users/" + userId + "/reset-password";
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        Map<String, Object> pass = new HashMap<>();
+        pass.put("type", "password");
+        pass.put("value", password);
+        pass.put("temporary", false);
+
+        restTemplate.exchange(resetPassUrl, HttpMethod.PUT, new HttpEntity<>(pass, headers), Void.class);
+    }
+
+    public Map<String, Object> getUserToken(String phone) {
+        String tokenUrl = authServerUrl + "/realms/" + realm + "/protocol/openid-connect/token";
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("grant_type", "password");
+        form.add("client_id", adminClientId);
+        form.add("client_secret", adminClientSecret);
+        form.add("username", phone);
+        form.add("password", phone); // Stable internal password
+
+        HttpEntity<MultiValueMap<String, String>> entity = new HttpEntity<>(form, headers);
+
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> response = restTemplate.postForObject(tokenUrl, entity, Map.class);
+            return response;
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to exchange OTP for Keycloak token", e);
+        }
+    }
+
+    public Map<String, Object> refreshUserToken(String refreshToken) {
+        String tokenUrl = authServerUrl + "/realms/" + realm + "/protocol/openid-connect/token";
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("grant_type", "refresh_token");
+        form.add("client_id", adminClientId);
+        form.add("client_secret", adminClientSecret);
+        form.add("refresh_token", refreshToken);
+
+        HttpEntity<MultiValueMap<String, String>> entity = new HttpEntity<>(form, headers);
+
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> response = restTemplate.postForObject(tokenUrl, entity, Map.class);
+            return response;
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to refresh Keycloak token", e);
+        }
     }
 
     private String findUserIdByUsername(String token, String username) {

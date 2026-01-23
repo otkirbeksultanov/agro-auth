@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -51,8 +52,11 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         User user = repository.findByPhone(request.getPhone())
                 .orElseGet(() -> registerNewUser(request.getPhone()));
 
-        var jwtToken = jwtService.generateToken(user);
-        var refreshToken = jwtService.generateRefreshToken(user);
+        // Exchange for Keycloak token
+        Map<String, Object> tokenResponse = keycloakAdminRestService.getUserToken(user.getPhone());
+        String jwtToken = (String) tokenResponse.get("access_token");
+        String refreshToken = (String) tokenResponse.get("refresh_token");
+
         revokeAllUserTokens(user);
         saveUserToken(user, jwtToken);
         return AuthenticationResponse.builder()
@@ -101,26 +105,30 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             HttpServletRequest request,
             HttpServletResponse response) throws IOException {
         final String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
-        final String refreshToken;
-        final String userPhone;
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             return;
         }
-        refreshToken = authHeader.substring(7);
-        userPhone = jwtService.extractUsername(refreshToken); // Username is phone now
-        if (userPhone != null) {
-            var user = repository.findByPhone(userPhone)
-                    .orElseThrow();
-            if (jwtService.isTokenValid(refreshToken, user)) {
-                var accessToken = jwtService.generateToken(user);
-                revokeAllUserTokens(user);
-                saveUserToken(user, accessToken);
-                var authResponse = AuthenticationResponse.builder()
-                        .accessToken(accessToken)
-                        .refreshToken(refreshToken)
-                        .build();
-                new ObjectMapper().writeValue(response.getOutputStream(), authResponse);
-            }
+        final String refreshToken = authHeader.substring(7);
+
+        try {
+            // Forward refresh request to Keycloak
+            Map<String, Object> tokenResponse = keycloakAdminRestService.refreshUserToken(refreshToken);
+
+            String accessToken = (String) tokenResponse.get("access_token");
+            String newRefreshToken = (String) tokenResponse.get("refresh_token");
+
+            // We still track the access token locally for revocation if needed
+            // Though with Keycloak, it's better to use Keycloak's revocation.
+
+            var authResponse = AuthenticationResponse.builder()
+                    .accessToken(accessToken)
+                    .refreshToken(newRefreshToken)
+                    .build();
+            new ObjectMapper().writeValue(response.getOutputStream(), authResponse);
+        } catch (Exception e) {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            new ObjectMapper().writeValue(response.getOutputStream(),
+                    Map.of("error", "Invalid or expired refresh token"));
         }
     }
 }
