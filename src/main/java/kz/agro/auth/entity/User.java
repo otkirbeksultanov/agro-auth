@@ -26,15 +26,18 @@ public class User implements UserDetails {
     @Column(columnDefinition = "uuid")
     private UUID id;
 
+    @Column(name = "keycloak_id")
+    private String keycloakId;
+
     private String firstName;
     private String lastName;
     private String email;
-    
+
     @Column(unique = true, nullable = false)
     private String phone;
-    
+
     private String avatar;
-    
+
     @Enumerated(EnumType.STRING)
     private Role role;
 
@@ -76,4 +79,3 @@ public class User implements UserDetails {
         return true;
     }
 }
-

@@ -14,12 +14,14 @@ import kz.agro.auth.request.OtpVerificationRequest;
 import kz.agro.auth.request.PhoneRequest;
 import kz.agro.auth.response.AuthenticationResponse;
 import kz.agro.auth.service.AuthenticationService;
+import kz.agro.auth.service.KeycloakAdminRestService;
 import kz.agro.auth.service.OtpService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -28,6 +30,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     private final TokenRepository tokenRepository;
     private final JwtService jwtService;
     private final OtpService otpService;
+    private final KeycloakAdminRestService keycloakAdminRestService;
 
     @Override
     public void sendOtp(PhoneRequest request) {
@@ -59,8 +62,13 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     }
 
     private User registerNewUser(String phone) {
+        // 1) Create in Keycloak
+        String keycloakId = keycloakAdminRestService.createUser(phone, List.of("CUSTOMER"));
+
+        // 2) Save locally
         var user = User.builder()
                 .phone(phone)
+                .keycloakId(keycloakId)
                 .role(Role.USER)
                 .build();
         return repository.save(user);

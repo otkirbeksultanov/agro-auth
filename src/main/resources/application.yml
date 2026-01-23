@@ -3,7 +3,7 @@ spring:
     name: auth-service
   
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:agro}
+    url: jdbc:postgresql://${DB_HOST:postgres}:${DB_PORT:5432}/${DB_NAME:agro}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
@@ -31,7 +31,7 @@ app:
   public-base-url: http://test.traffic.com.kz:8888
 
 minio:
-  url: http://${MINIO_HOST:localhost}:${MINIO_PORT:9000}
+  url: http://${MINIO_HOST:minio}:${MINIO_PORT:9000}
   access-key: ${MINIO_ACCESS_KEY:minio}
   secret-key: ${MINIO_SECRET_KEY:minio123}
   bucket: ${MINIO_BUCKET:files}
@@ -49,5 +49,13 @@ management:
   endpoint:
     health:
       show-details: when_authorized
+
+keycloak:
+  auth-server-url: http://keycloak:8080
+  realm: marketplace
+  admin:
+    client-id: auth-mobile
+    client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:OFYsHxfeof9bWluEXJ4RPyd2NhbyU30k} # User to provide or update
+
 
 
