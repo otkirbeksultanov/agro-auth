@@ -5,6 +5,7 @@ import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.*;
@@ -62,19 +63,12 @@ public class KeycloakAdminRestService {
         user.put("emailVerified", true);
         user.put("requiredActions", Collections.emptyList());
 
-        // Если у тебя включен email required, то нужно
-        user.put("email", username + "@example.com");
+        String tempEmail = username + "@example.com";
+        user.put("email", tempEmail);
 
         Map<String, List<String>> attributes = new HashMap<>();
         attributes.put("phone", Collections.singletonList(phone));
         user.put("attributes", attributes);
-
-        Map<String, Object> credential = new HashMap<>();
-        credential.put("type", "password");
-        credential.put("value", initialPassword);
-        credential.put("temporary", false);
-
-        user.put("credentials", List.of(credential));
 
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(user, headers);
         ResponseEntity<Void> createResponse = restTemplate.exchange(createUrl, HttpMethod.POST, entity, Void.class);
@@ -87,7 +81,13 @@ public class KeycloakAdminRestService {
         }
 
         String location = createResponse.getHeaders().getLocation().toString();
-        return location.substring(location.lastIndexOf("/") + 1);
+        String userId = location.substring(location.lastIndexOf("/") + 1);
+
+        setUserPassword(userId, initialPassword);
+
+        assignRealmRoles(headers, userId, roles);
+
+        return userId;
     }
 
     public void setUserPassword(String userId, String password) {
@@ -103,7 +103,12 @@ public class KeycloakAdminRestService {
         pass.put("value", password);
         pass.put("temporary", false);
 
-        restTemplate.exchange(resetPassUrl, HttpMethod.PUT, new HttpEntity<>(pass, headers), Void.class);
+        ResponseEntity<Void> response = restTemplate.exchange(
+                resetPassUrl, HttpMethod.PUT, new HttpEntity<>(pass, headers), Void.class);
+
+        if (response.getStatusCode() != HttpStatus.NO_CONTENT) {
+            throw new RuntimeException("Failed to set user password: " + response.getStatusCode());
+        }
     }
 
     public Map<String, Object> getUserToken(String username, String password) {
@@ -117,7 +122,7 @@ public class KeycloakAdminRestService {
         form.add("client_id", adminClientId);
         form.add("client_secret", adminClientSecret);
         form.add("username", username);
-        form.add("password", password); // Dynamic password provided from auth service
+        form.add("password", password);
 
         HttpEntity<MultiValueMap<String, String>> entity = new HttpEntity<>(form, headers);
 
@@ -126,6 +131,12 @@ public class KeycloakAdminRestService {
             Map<String, Object> response = restTemplate.postForObject(tokenUrl, entity, Map.class);
             return response;
         } catch (Exception e) {
+            if (e instanceof HttpClientErrorException) {
+                HttpClientErrorException ex = (HttpClientErrorException) e;
+                System.err.println("Keycloak error response: " + ex.getResponseBodyAsString());
+                System.err.println("Username: " + username);
+                System.err.println("Password length: " + (password != null ? password.length() : 0));
+            }
             throw new RuntimeException("Failed to exchange OTP for Keycloak token", e);
         }
     }
@@ -138,8 +149,8 @@ public class KeycloakAdminRestService {
 
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("grant_type", "refresh_token");
-        form.add("client_id", adminClientId);
-        form.add("client_secret", adminClientSecret);
+        form.add("client_id", adminClientId); // 🔥 Используем client-id приложения
+        form.add("client_secret", adminClientSecret); // 🔥 Используем client-secret приложения
         form.add("refresh_token", refreshToken);
 
         HttpEntity<MultiValueMap<String, String>> entity = new HttpEntity<>(form, headers);
@@ -187,7 +198,6 @@ public class KeycloakAdminRestService {
                     roleReps.add(roleObj);
                 }
             } catch (Exception e) {
-                // Ignore if role not found or other error for now
                 System.err.println("Could not find role: " + role);
             }
         }
@@ -207,7 +217,7 @@ public class KeycloakAdminRestService {
 
         Map<String, Object> pass = new HashMap<>();
         pass.put("type", "password");
-        pass.put("value", "");
+        pass.put("value", UUID.randomUUID().toString()); // 🔥 Устанавливаем случайный пароль вместо пустого
         pass.put("temporary", false);
 
         restTemplate.exchange(resetPassUrl, HttpMethod.PUT, new HttpEntity<>(pass, headers), Void.class);
