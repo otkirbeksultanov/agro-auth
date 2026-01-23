@@ -9,6 +9,8 @@ import kz.agro.auth.service.MinioService;
 import kz.agro.auth.service.UserService;
 import kz.agro.auth.util.FileUrlResolver;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -28,7 +30,18 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public UserDTO getCurrentUser(Principal principal) {
-        var user = (User) ((UsernamePasswordAuthenticationToken) principal).getPrincipal();
+
+        if (!(principal instanceof JwtAuthenticationToken jwtAuth)) {
+            throw new RuntimeException("Unsupported authentication type: " + principal.getClass());
+        }
+
+        Jwt jwt = jwtAuth.getToken();
+
+        String username = jwt.getClaimAsString("preferred_username");
+
+
+        User user = repository.findByKeycloakUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found: " + username));
 
         UserDTO userDTO = userMapper.toDto(user);
 
