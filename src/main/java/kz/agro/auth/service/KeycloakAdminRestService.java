@@ -107,7 +107,7 @@ public class KeycloakAdminRestService {
         restTemplate.exchange(resetPassUrl, HttpMethod.PUT, new HttpEntity<>(pass, headers), Void.class);
     }
 
-    public Map<String, Object> getUserToken(String phone) {
+    public Map<String, Object> getUserToken(String phone, String password) {
         String tokenUrl = authServerUrl + "/realms/" + realm + "/protocol/openid-connect/token";
 
         HttpHeaders headers = new HttpHeaders();
@@ -118,7 +118,7 @@ public class KeycloakAdminRestService {
         form.add("client_id", adminClientId);
         form.add("client_secret", adminClientSecret);
         form.add("username", phone);
-        form.add("password", phone); // Stable internal password
+        form.add("password", password); // Dynamic password provided from auth service
 
         HttpEntity<MultiValueMap<String, String>> entity = new HttpEntity<>(form, headers);
 

@@ -3,7 +3,6 @@ package kz.agro.auth.service.impl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import kz.agro.auth.config.JwtService;
 import kz.agro.auth.entity.Role;
 import kz.agro.auth.entity.Token;
 import kz.agro.auth.entity.TokenType;
@@ -23,13 +22,13 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class AuthenticationServiceImpl implements AuthenticationService {
     private final UserRepository repository;
     private final TokenRepository tokenRepository;
-    private final JwtService jwtService;
     private final OtpService otpService;
     private final KeycloakAdminRestService keycloakAdminRestService;
 
@@ -52,8 +51,14 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         User user = repository.findByPhone(request.getPhone())
                 .orElseGet(() -> registerNewUser(request.getPhone()));
 
-        // Exchange for Keycloak token
-        Map<String, Object> tokenResponse = keycloakAdminRestService.getUserToken(user.getPhone());
+        // 1) Generate random password for this session
+        String dynamicPassword = UUID.randomUUID().toString();
+
+        // 2) Update password in Keycloak
+        keycloakAdminRestService.setUserPassword(user.getKeycloakId(), dynamicPassword);
+
+        // 3) Exchange for Keycloak token using the dynamic password
+        Map<String, Object> tokenResponse = keycloakAdminRestService.getUserToken(user.getPhone(), dynamicPassword);
         String jwtToken = (String) tokenResponse.get("access_token");
         String refreshToken = (String) tokenResponse.get("refresh_token");
 
