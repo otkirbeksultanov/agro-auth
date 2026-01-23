@@ -46,7 +46,6 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             throw new RuntimeException("Invalid OTP");
         }
 
-        // Delete OTP after successful verification to prevent reuse
         otpService.deleteOtp(request.getPhone());
 
         User user = repository.findByPhone(request.getPhone())
@@ -58,15 +57,19 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         // 2) Update password in Keycloak
         keycloakAdminRestService.setUserPassword(user.getKeycloakId(), dynamicPassword);
 
-        // 3) Exchange for Keycloak token using the dynamic password and Keycloak
-        // username
-        Map<String, Object> tokenResponse = keycloakAdminRestService.getUserToken(user.getKeycloakUsername(),
-                dynamicPassword);
+        // 3) Exchange for Keycloak token using the dynamic password and Keycloak username
+        Map<String, Object> tokenResponse = keycloakAdminRestService.getUserToken(
+                user.getKeycloakUsername(), dynamicPassword);
+
         String jwtToken = (String) tokenResponse.get("access_token");
         String refreshToken = (String) tokenResponse.get("refresh_token");
 
+        // 4) Immediately invalidate the password so it can't be reused
+        keycloakAdminRestService.clearUserPassword(user.getKeycloakId());
+
         revokeAllUserTokens(user);
         saveUserToken(user, jwtToken);
+
         return AuthenticationResponse.builder()
                 .accessToken(jwtToken)
                 .refreshToken(refreshToken)
@@ -74,14 +77,18 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     }
 
     private User registerNewUser(String phone) {
-        // 1) Generate friendly username for Keycloak
         String randomDigits = String.format("%05d", new Random().nextInt(100000));
         String keycloakUsername = "user_" + randomDigits + "_" + System.currentTimeMillis() % 10000;
 
-        // 2) Create in Keycloak
-        String keycloakId = keycloakAdminRestService.createUser(keycloakUsername, phone, List.of("CUSTOMER"));
+        String initialPassword = UUID.randomUUID().toString();
 
-        // 3) Save locally
+        String keycloakId = keycloakAdminRestService.createUser(
+                keycloakUsername,
+                phone,
+                List.of("CUSTOMER"),
+                initialPassword
+        );
+
         var user = User.builder()
                 .phone(phone)
                 .keycloakId(keycloakId)

@@ -48,10 +48,8 @@ public class KeycloakAdminRestService {
         }
     }
 
-    public String createUser(String username, String phone, List<String> roles) {
+    public String createUser(String username, String phone, List<String> roles, String initialPassword) {
         String token = getAdminToken();
-
-        // 1) Create user
         String createUrl = authServerUrl + "/admin/realms/" + realm + "/users";
 
         HttpHeaders headers = new HttpHeaders();
@@ -64,37 +62,32 @@ public class KeycloakAdminRestService {
         user.put("emailVerified", true);
         user.put("requiredActions", Collections.emptyList());
 
+        // Если у тебя включен email required, то нужно
+        user.put("email", username + "@example.com");
+
         Map<String, List<String>> attributes = new HashMap<>();
         attributes.put("phone", Collections.singletonList(phone));
         user.put("attributes", attributes);
 
-        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(user, headers);
+        Map<String, Object> credential = new HashMap<>();
+        credential.put("type", "password");
+        credential.put("value", initialPassword);
+        credential.put("temporary", false);
 
+        user.put("credentials", List.of(credential));
+
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(user, headers);
         ResponseEntity<Void> createResponse = restTemplate.exchange(createUrl, HttpMethod.POST, entity, Void.class);
 
         if (createResponse.getStatusCode() != HttpStatus.CREATED) {
-            // Handle case where user might already exist in Keycloak but not in local DB
             if (createResponse.getStatusCode() == HttpStatus.CONFLICT) {
-                // Try to find existing user ID
                 return findUserIdByUsername(token, username);
             }
             throw new RuntimeException("Failed to create user in Keycloak: " + createResponse.getStatusCode());
         }
 
-        // Get userId from Location header
         String location = createResponse.getHeaders().getLocation().toString();
-        String userId = location.substring(location.lastIndexOf("/") + 1);
-
-        // 2) Set stable internal password
-        setUserPassword(userId, username); // We'll use the generated username as password logic for consistent
-                                           // registration if needed, but verifyOtp uses UUID
-
-        // 3) Assign roles if any
-        if (roles != null && !roles.isEmpty()) {
-            assignRealmRoles(headers, userId, roles);
-        }
-
-        return userId;
+        return location.substring(location.lastIndexOf("/") + 1);
     }
 
     public void setUserPassword(String userId, String password) {
@@ -202,5 +195,21 @@ public class KeycloakAdminRestService {
         if (!roleReps.isEmpty()) {
             restTemplate.exchange(url, HttpMethod.POST, new HttpEntity<>(roleReps, headers), Void.class);
         }
+    }
+
+    public void clearUserPassword(String userId) {
+        String token = getAdminToken();
+        String resetPassUrl = authServerUrl + "/admin/realms/" + realm + "/users/" + userId + "/reset-password";
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        Map<String, Object> pass = new HashMap<>();
+        pass.put("type", "password");
+        pass.put("value", "");
+        pass.put("temporary", false);
+
+        restTemplate.exchange(resetPassUrl, HttpMethod.PUT, new HttpEntity<>(pass, headers), Void.class);
     }
 }
