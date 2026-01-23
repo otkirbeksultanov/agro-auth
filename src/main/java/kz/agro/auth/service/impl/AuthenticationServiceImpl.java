@@ -4,10 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import kz.agro.auth.entity.Role;
-import kz.agro.auth.entity.Token;
-import kz.agro.auth.entity.TokenType;
 import kz.agro.auth.entity.User;
-import kz.agro.auth.repository.TokenRepository;
 import kz.agro.auth.repository.UserRepository;
 import kz.agro.auth.request.OtpVerificationRequest;
 import kz.agro.auth.request.PhoneRequest;
@@ -29,14 +26,12 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AuthenticationServiceImpl implements AuthenticationService {
     private final UserRepository repository;
-    private final TokenRepository tokenRepository;
     private final OtpService otpService;
     private final KeycloakAdminRestService keycloakAdminRestService;
 
     @Override
     public void sendOtp(PhoneRequest request) {
         otpService.generateOtp(request.getPhone());
-        // In real world, send SMS here
     }
 
     @Override
@@ -51,24 +46,17 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         User user = repository.findByPhone(request.getPhone())
                 .orElseGet(() -> registerNewUser(request.getPhone()));
 
-        // 1) Generate random password for this session
         String dynamicPassword = UUID.randomUUID().toString();
 
-        // 2) Update password in Keycloak
         keycloakAdminRestService.setUserPassword(user.getKeycloakId(), dynamicPassword);
 
-        // 3) Exchange for Keycloak token using the dynamic password and Keycloak username
         Map<String, Object> tokenResponse = keycloakAdminRestService.getUserToken(
                 user.getKeycloakUsername(), dynamicPassword);
 
         String jwtToken = (String) tokenResponse.get("access_token");
         String refreshToken = (String) tokenResponse.get("refresh_token");
 
-        // 4) Immediately invalidate the password so it can't be reused
         keycloakAdminRestService.clearUserPassword(user.getKeycloakId());
-
-        revokeAllUserTokens(user);
-        saveUserToken(user, jwtToken);
 
         return AuthenticationResponse.builder()
                 .accessToken(jwtToken)
@@ -98,28 +86,6 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         return repository.save(user);
     }
 
-    private void saveUserToken(User user, String jwtToken) {
-        var token = Token.builder()
-                .user(user)
-                .token(jwtToken)
-                .tokenType(TokenType.BEARER)
-                .expired(false)
-                .revoked(false)
-                .build();
-        tokenRepository.save(token);
-    }
-
-    private void revokeAllUserTokens(User user) {
-        var validUserTokens = tokenRepository.findAllValidTokenByUser(user.getId());
-        if (validUserTokens.isEmpty())
-            return;
-        validUserTokens.forEach(token -> {
-            token.setExpired(true);
-            token.setRevoked(true);
-        });
-        tokenRepository.saveAll(validUserTokens);
-    }
-
     @Override
     public void refreshToken(
             HttpServletRequest request,
@@ -131,14 +97,10 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         final String refreshToken = authHeader.substring(7);
 
         try {
-            // Forward refresh request to Keycloak
             Map<String, Object> tokenResponse = keycloakAdminRestService.refreshUserToken(refreshToken);
 
             String accessToken = (String) tokenResponse.get("access_token");
             String newRefreshToken = (String) tokenResponse.get("refresh_token");
-
-            // We still track the access token locally for revocation if needed
-            // Though with Keycloak, it's better to use Keycloak's revocation.
 
             var authResponse = AuthenticationResponse.builder()
                     .accessToken(accessToken)
