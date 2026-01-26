@@ -11,5 +11,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class OtpVerificationRequest {
     private String phone;
+    private String email;
     private String code;
+    private String loginType;
 }

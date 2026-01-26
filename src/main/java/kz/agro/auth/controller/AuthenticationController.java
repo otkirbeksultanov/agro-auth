@@ -2,9 +2,8 @@ package kz.agro.auth.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import kz.agro.auth.request.GoogleLoginRequest;
+import kz.agro.auth.request.LoginRequest;
 import kz.agro.auth.request.OtpVerificationRequest;
-import kz.agro.auth.request.PhoneRequest;
 import kz.agro.auth.response.AuthenticationResponse;
 import kz.agro.auth.service.AuthenticationService;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +24,7 @@ public class AuthenticationController {
 
     @PostMapping("/send-otp")
     public ResponseEntity<Void> sendOtp(
-            @RequestBody PhoneRequest request) {
+            @RequestBody LoginRequest request) {
         service.sendOtp(request);
         return ResponseEntity.ok().build();
     }
@@ -34,12 +33,6 @@ public class AuthenticationController {
     public ResponseEntity<AuthenticationResponse> verifyOtp(
             @RequestBody OtpVerificationRequest request) {
         return ResponseEntity.ok(service.verifyOtp(request));
-    }
-
-    @PostMapping("/google")
-    public ResponseEntity<AuthenticationResponse> googleLogin(
-            @RequestBody GoogleLoginRequest request) {
-        return ResponseEntity.ok(service.googleLogin(request));
     }
 
     @PostMapping("/refresh-token")

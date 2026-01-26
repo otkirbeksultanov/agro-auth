@@ -49,7 +49,7 @@ public class KeycloakAdminRestService {
         }
     }
 
-    public String createUser(String username, String phone, List<String> roles, String initialPassword) {
+    public String createUser(String username, String phone, String email, List<String> roles, String initialPassword) {
         String token = getAdminToken();
         String createUrl = authServerUrl + "/admin/realms/" + realm + "/users";
 
@@ -63,11 +63,14 @@ public class KeycloakAdminRestService {
         user.put("emailVerified", true);
         user.put("requiredActions", Collections.emptyList());
 
-        String tempEmail = username + "@example.com";
-        user.put("email", tempEmail);
+        if (email != null && !email.isEmpty()) {
+            user.put("email", email);
+        }
 
         Map<String, List<String>> attributes = new HashMap<>();
-        attributes.put("phone", Collections.singletonList(phone));
+        if (phone != null && !phone.isEmpty()) {
+            attributes.put("phone", Collections.singletonList(phone));
+        }
         user.put("attributes", attributes);
 
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(user, headers);

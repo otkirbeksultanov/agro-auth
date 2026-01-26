@@ -9,8 +9,8 @@ import lombok.NoArgsConstructor;
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor
-public class GoogleLoginRequest {
-    private String idToken;
-    private String accessToken;
+public class LoginRequest {
+    private String phone;
     private String email;
+    private String loginType; // "phone" or "email"
 }
