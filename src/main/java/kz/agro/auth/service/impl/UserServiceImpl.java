@@ -105,7 +105,7 @@ public class UserServiceImpl implements UserService {
         }
 
         Jwt jwt = jwtAuth.getToken();
-        String username = jwt.getClaimAsString("preferred_username");
+        String username = jwt.getClaimAsString("username");
 
         User user = repository.findByKeycloakUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found: " + username));
