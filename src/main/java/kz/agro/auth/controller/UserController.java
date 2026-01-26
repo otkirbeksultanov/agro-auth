@@ -30,12 +30,7 @@ public class UserController {
             Principal principal, // We can extract ID from principal if needed, or assume ID is passed/implied
             @RequestBody UpdateProfileRequest request
     ) {
-        // In a real app, extract UUID from principal.
-        // For now, assuming Current User. 
-        // We need a way to get UUID from Principal. The User entity implements UserDetails, but Principal is usually just Name/Username.
-        // We can cast Authentication principal to User.
-        var user = (kz.agro.auth.entity.User) ((org.springframework.security.authentication.UsernamePasswordAuthenticationToken) principal).getPrincipal();
-        return ResponseEntity.ok(userService.updateProfile(user.getId(), request));
+        return ResponseEntity.ok(userService.updateProfile(userService.getCurrentUser(principal).getId(), request));
     }
 
     @PostMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
