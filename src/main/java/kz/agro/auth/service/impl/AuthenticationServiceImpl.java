@@ -78,13 +78,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         }
 
         private User registerNewUser(String phone, String email) {
-                String keycloakUsername;
-                if (phone != null && !phone.isEmpty()) {
-                        keycloakUsername = phone;
-                } else {
-                        String randomDigits = String.format("%05d", new Random().nextInt(100000));
-                        keycloakUsername = "u_" + randomDigits + "_" + System.currentTimeMillis() % 10000;
-                }
+                String keycloakUsername = (phone != null && !phone.isEmpty()) ? phone : email;
 
                 String initialPassword = UUID.randomUUID().toString();
 
