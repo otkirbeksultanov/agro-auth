@@ -28,7 +28,7 @@ server:
   address: 0.0.0.0
 
 app:
-  public-base-url: https://test.traffic.com.kz:8888
+  public-base-url: https://test.traffic.com.kz
 
 minio:
   url: http://minio:9000
