@@ -59,24 +59,12 @@ public class UserServiceImpl implements UserService {
         if (request.getLastName() != null)
             user.setLastName(request.getLastName());
 
-        // If phone or email changed, we also update keycloakUsername
-        // because we use identifier as username in Keycloak
         if (request.getPhone() != null && !request.getPhone().equals(user.getPhone())) {
             user.setPhone(request.getPhone());
-            user.setKeycloakUsername(request.getPhone());
         }
 
         if (request.getEmail() != null && !request.getEmail().equals(user.getEmail())) {
             user.setEmail(request.getEmail());
-            // Only update username to email if phone is not set or we prefer email
-            // For now, let's keep it simple: the most recent identifier update wins if it's
-            // the primary login
-            // But usually Keycloak username is fixed or matches one of them.
-            // If phone is present, we prefer phone as username (per previous
-            // implementation)
-            if (user.getPhone() == null || user.getPhone().isEmpty()) {
-                user.setKeycloakUsername(request.getEmail());
-            }
         }
 
         if (request.getRole() != null)
