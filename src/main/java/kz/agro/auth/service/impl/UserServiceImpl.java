@@ -59,6 +59,7 @@ public class UserServiceImpl implements UserService {
         var user = repository.findById(userId).orElseThrow();
         if (request.getFirstName() != null) user.setFirstName(request.getFirstName());
         if (request.getLastName() != null) user.setLastName(request.getLastName());
+        if (request.getPhone() != null) user.setPhone(request.getPhone());
         if (request.getEmail() != null) user.setEmail(request.getEmail());
         if (request.getRole() != null) user.setRole(request.getRole());
         
