@@ -210,6 +210,35 @@ public class KeycloakAdminRestService {
         }
     }
 
+    public void updateUser(String keycloakUserId, String username, String email, String firstName, String lastName,
+            String phone) {
+        String token = getAdminToken();
+        String updateUrl = authServerUrl + "/admin/realms/" + realm + "/users/" + keycloakUserId;
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        Map<String, Object> user = new HashMap<>();
+        if (username != null)
+            user.put("username", username);
+        if (email != null)
+            user.put("email", email);
+        if (firstName != null)
+            user.put("firstName", firstName);
+        if (lastName != null)
+            user.put("lastName", lastName);
+
+        Map<String, List<String>> attributes = new HashMap<>();
+        if (phone != null) {
+            attributes.put("phone", Collections.singletonList(phone));
+        }
+        user.put("attributes", attributes);
+
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(user, headers);
+        restTemplate.exchange(updateUrl, HttpMethod.PUT, entity, Void.class);
+    }
+
     public void clearUserPassword(String userId) {
         String token = getAdminToken();
         String resetPassUrl = authServerUrl + "/admin/realms/" + realm + "/users/" + userId + "/reset-password";
