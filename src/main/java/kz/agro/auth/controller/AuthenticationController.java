@@ -2,6 +2,7 @@ package kz.agro.auth.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import kz.agro.auth.request.GoogleLoginRequest;
 import kz.agro.auth.request.OtpVerificationRequest;
 import kz.agro.auth.request.PhoneRequest;
 import kz.agro.auth.response.AuthenticationResponse;
@@ -24,24 +25,27 @@ public class AuthenticationController {
 
     @PostMapping("/send-otp")
     public ResponseEntity<Void> sendOtp(
-            @RequestBody PhoneRequest request
-    ) {
+            @RequestBody PhoneRequest request) {
         service.sendOtp(request);
         return ResponseEntity.ok().build();
     }
 
     @PostMapping("/verify-otp")
     public ResponseEntity<AuthenticationResponse> verifyOtp(
-            @RequestBody OtpVerificationRequest request
-    ) {
+            @RequestBody OtpVerificationRequest request) {
         return ResponseEntity.ok(service.verifyOtp(request));
+    }
+
+    @PostMapping("/google")
+    public ResponseEntity<AuthenticationResponse> googleLogin(
+            @RequestBody GoogleLoginRequest request) {
+        return ResponseEntity.ok(service.googleLogin(request));
     }
 
     @PostMapping("/refresh-token")
     public void refreshToken(
             HttpServletRequest request,
-            HttpServletResponse response
-    ) throws IOException {
+            HttpServletResponse response) throws IOException {
         service.refreshToken(request, response);
     }
 }

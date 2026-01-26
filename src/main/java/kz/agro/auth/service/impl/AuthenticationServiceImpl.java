@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import kz.agro.auth.entity.Role;
 import kz.agro.auth.entity.User;
 import kz.agro.auth.repository.UserRepository;
+import kz.agro.auth.request.GoogleLoginRequest;
 import kz.agro.auth.request.OtpVerificationRequest;
 import kz.agro.auth.request.PhoneRequest;
 import kz.agro.auth.response.AuthenticationResponse;
@@ -64,6 +65,31 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 .build();
     }
 
+    @Override
+    public AuthenticationResponse googleLogin(GoogleLoginRequest request) {
+        // Find or create user by email
+        // Using email as the identifier in repository for social login
+        User user = repository.findByPhone(request.getEmail())
+                .orElseGet(() -> registerNewUser(request.getEmail()));
+
+        String dynamicPassword = UUID.randomUUID().toString();
+
+        keycloakAdminRestService.setUserPassword(user.getKeycloakId(), dynamicPassword);
+
+        Map<String, Object> tokenResponse = keycloakAdminRestService.getUserToken(
+                user.getKeycloakUsername(), dynamicPassword);
+
+        String jwtToken = (String) tokenResponse.get("access_token");
+        String refreshToken = (String) tokenResponse.get("refresh_token");
+
+        keycloakAdminRestService.clearUserPassword(user.getKeycloakId());
+
+        return AuthenticationResponse.builder()
+                .accessToken(jwtToken)
+                .refreshToken(refreshToken)
+                .build();
+    }
+
     private User registerNewUser(String phone) {
         String randomDigits = String.format("%05d", new Random().nextInt(100000));
         String keycloakUsername = "user_" + randomDigits + "_" + System.currentTimeMillis() % 10000;
@@ -74,8 +100,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 keycloakUsername,
                 phone,
                 List.of("CUSTOMER"),
-                initialPassword
-        );
+                initialPassword);
 
         var user = User.builder()
                 .phone(phone)
