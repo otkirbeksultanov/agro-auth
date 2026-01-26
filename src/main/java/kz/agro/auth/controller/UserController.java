@@ -39,11 +39,6 @@ public class UserController {
             Principal principal,
             @RequestPart("file") MultipartFile file
     ) {
-        UserDTO user = userService.getCurrentUser(principal);
-
-        String username = user.getPhone() != null && !user.getPhone().isBlank()
-                ? user.getPhone()
-                : user.getEmail();
-        return ResponseEntity.ok(userService.uploadAvatar(username, file));
+        return ResponseEntity.ok(userService.uploadAvatar(principal, file));
     }
 }
