@@ -37,8 +37,6 @@ public class UserServiceImpl implements UserService {
         Jwt jwt = jwtAuth.getToken();
         String username = jwt.getClaimAsString("preferred_username");
 
-        System.out.println("Username from JWT: " + username);
-
         User user = repository.findByKeycloakUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found: " + username));
 
@@ -101,14 +99,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public UserDTO uploadAvatar(Principal principal, MultipartFile file) {
-        if (!(principal instanceof JwtAuthenticationToken jwtAuth)) {
-            throw new RuntimeException("Unsupported authentication type: " + principal.getClass());
-        }
-
-        Jwt jwt = jwtAuth.getToken();
-        String username = jwt.getClaimAsString("username");
-
+    public UserDTO uploadAvatar(String username, MultipartFile file) {
         User user = repository.findByKeycloakUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found: " + username));
 

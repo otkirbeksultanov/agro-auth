@@ -1,6 +1,7 @@
 package kz.agro.auth.controller;
 
 import kz.agro.auth.dto.UserDTO;
+import kz.agro.auth.entity.User;
 import kz.agro.auth.request.UpdateProfileRequest;
 import kz.agro.auth.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,11 @@ public class UserController {
             Principal principal,
             @RequestPart("file") MultipartFile file
     ) {
-        return ResponseEntity.ok(userService.uploadAvatar(principal, file));
+        UserDTO user = userService.getCurrentUser(principal);
+
+        String username = user.getPhone() != null && !user.getPhone().isBlank()
+                ? user.getPhone()
+                : user.getEmail();
+        return ResponseEntity.ok(userService.uploadAvatar(username, file));
     }
 }

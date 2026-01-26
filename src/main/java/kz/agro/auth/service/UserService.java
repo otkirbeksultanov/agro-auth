@@ -10,5 +10,5 @@ import java.util.UUID;
 public interface UserService {
     UserDTO getCurrentUser(Principal principal);
     UserDTO updateProfile(UUID userId, UpdateProfileRequest request);
-    UserDTO uploadAvatar(Principal principal, MultipartFile file);
+    UserDTO uploadAvatar(String username, MultipartFile file);
 }
