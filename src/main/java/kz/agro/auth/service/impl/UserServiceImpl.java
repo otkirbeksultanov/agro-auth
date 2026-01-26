@@ -83,7 +83,14 @@ public class UserServiceImpl implements UserService {
                     user.getPhone());
         }
 
-        return userMapper.toDto(user);
+        UserDTO dto = userMapper.toDto(user);
+
+        if (user.getAvatar() != null) {
+            dto.setAvatar(fileUrlResolver.resolve(user.getAvatar()));
+        }
+
+        return dto;
+
     }
 
     @Override
