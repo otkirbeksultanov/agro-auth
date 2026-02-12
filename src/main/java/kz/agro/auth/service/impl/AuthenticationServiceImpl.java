@@ -3,9 +3,6 @@ package kz.agro.auth.service.impl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import kz.agro.auth.entity.Role;
-import kz.agro.auth.entity.User;
-import kz.agro.auth.repository.UserRepository;
 import kz.agro.auth.request.LoginRequest;
 import kz.agro.auth.request.OtpVerificationRequest;
 import kz.agro.auth.response.AuthenticationResponse;
@@ -14,7 +11,9 @@ import kz.agro.auth.service.KeycloakAdminRestService;
 import kz.agro.auth.service.OtpService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.util.List;
@@ -25,7 +24,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AuthenticationServiceImpl implements AuthenticationService {
-        private final UserRepository repository;
+        private final JdbcTemplate jdbcTemplate;
         private final OtpService otpService;
         private final KeycloakAdminRestService keycloakAdminRestService;
 
@@ -50,26 +49,48 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
                 otpService.deleteOtp(identifier);
 
-                User user;
+                String keycloakId;
+                String keycloakUsername;
+
                 if ("email".equalsIgnoreCase(request.getLoginType())) {
-                        user = repository.findByEmail(request.getEmail())
-                                        .orElseGet(() -> registerNewUser(null, request.getEmail()));
+                        String email = request.getEmail();
+                        List<Map<String, Object>> users = jdbcTemplate.queryForList(
+                                "SELECT user_id, email as username FROM public.customer_profiles WHERE email = ?", email);
+                        
+                        if (users.isEmpty()) {
+                                Map<String, String> newUser = registerNewUser(null, email);
+                                keycloakId = newUser.get("keycloakId");
+                                keycloakUsername = newUser.get("keycloakUsername");
+                        } else {
+                                keycloakId = (String) users.get(0).get("user_id");
+                                keycloakUsername = (String) users.get(0).get("username");
+                        }
                 } else {
-                        user = repository.findByPhone(request.getPhone())
-                                        .orElseGet(() -> registerNewUser(request.getPhone(), null));
+                        String phone = request.getPhone();
+                        List<Map<String, Object>> users = jdbcTemplate.queryForList(
+                                "SELECT user_id, phone as username FROM public.customer_profiles WHERE phone = ?", phone);
+
+                        if (users.isEmpty()) {
+                                Map<String, String> newUser = registerNewUser(phone, null);
+                                keycloakId = newUser.get("keycloakId");
+                                keycloakUsername = newUser.get("keycloakUsername");
+                        } else {
+                                keycloakId = (String) users.get(0).get("user_id");
+                                keycloakUsername = (String) users.get(0).get("username");
+                        }
                 }
 
                 String dynamicPassword = UUID.randomUUID().toString();
 
-                keycloakAdminRestService.setUserPassword(user.getKeycloakId(), dynamicPassword);
+                keycloakAdminRestService.setUserPassword(keycloakId, dynamicPassword);
 
                 Map<String, Object> tokenResponse = keycloakAdminRestService.getUserToken(
-                                user.getKeycloakUsername(), dynamicPassword);
+                                keycloakUsername, dynamicPassword);
 
                 String jwtToken = (String) tokenResponse.get("access_token");
                 String refreshToken = (String) tokenResponse.get("refresh_token");
 
-                keycloakAdminRestService.clearUserPassword(user.getKeycloakId());
+                keycloakAdminRestService.clearUserPassword(keycloakId);
 
                 return AuthenticationResponse.builder()
                                 .accessToken(jwtToken)
@@ -77,9 +98,9 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                                 .build();
         }
 
-        private User registerNewUser(String phone, String email) {
-                String keycloakUsername = "user_" + UUID.randomUUID().toString().substring(0, 8);
-
+        @Transactional
+        protected Map<String, String> registerNewUser(String phone, String email) {
+                String keycloakUsername = phone != null ? phone : email;
                 String initialPassword = UUID.randomUUID().toString();
 
                 String keycloakId = keycloakAdminRestService.createUser(
@@ -89,14 +110,15 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                                 List.of("CUSTOMER"),
                                 initialPassword);
 
-                var user = User.builder()
-                                .phone(phone)
-                                .email(email)
-                                .keycloakId(keycloakId)
-                                .keycloakUsername(keycloakUsername)
-                                .role(Role.USER)
-                                .build();
-                return repository.save(user);
+                jdbcTemplate.update(
+                        "INSERT INTO public.customer_profiles (user_id, phone, email, created_at, is_active) VALUES (?, ?, ?, NOW(), true)",
+                        keycloakId, phone, email
+                );
+
+                return Map.of(
+                        "keycloakId", keycloakId,
+                        "keycloakUsername", keycloakUsername
+                );
         }
 
         @Override
